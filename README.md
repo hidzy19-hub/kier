@@ -1,75 +1,41 @@
 # TACTIQ AI
 
-Football intelligence dashboard MVP. TACTIQ AI is designed to explain match forecasts using available evidence rather than relying on league-table position alone.
+Football intelligence for Indonesian competitions, powered by API-Football (API-Sports) v3.
 
-## Current MVP
-
-- Responsive dark analytics dashboard.
-- Competition selector and fixture search.
-- Server-side football-data.org v4 integration.
-- Match outcome estimates using a transparent Poisson baseline.
-- Expected-goals proxy from historical goals scored and conceded.
-- Explicit data-gap and sample-size messaging.
-- Demo mode when no API token is configured.
-
-## Requirements
+## Setup
 
 - Node.js 18.17+
 - npm
-- Optional: football-data.org API token
-
-## Run locally
+- API-Football subscription/key
 
 ```bash
 npm install
 cp .env.example .env.local
 ```
 
-Add your token to `.env.local`:
+Set `API_FOOTBALL_KEY` in `.env.local` for local development. In Netlify, add the same variable under Site configuration → Environment variables and mark it as a secret. Never use a `NEXT_PUBLIC_` prefix.
 
-```env
-FOOTBALL_DATA_API_KEY=your_token_here
-```
+Run with `npm run dev`; production build with `npm run build`.
 
-Then:
+## API integration
 
-```bash
-npm run dev
-```
+The server-only route `/api/football` proxies API-Football v3 resources:
+- `GET /leagues?country=Indonesia` to discover available Indonesian leagues and their seasons.
+- `GET /fixtures?league={id}&season={year}&next=30` for fixtures.
+- `GET /standings?league={id}&season={year}` for league tables.
+- `GET /teams/statistics?team={id}&league={id}&season={year}` for team aggregates.
+- `GET /players?league={id}&season={year}&page=1` for player records.
 
-Open http://localhost:3000.
+League IDs and season coverage are discovered from the API response rather than hard-coded. Actual access depends on API-Sports coverage and subscription plan. The application intentionally displays empty/unavailable states if an endpoint returns no data or the key is missing.
 
-Without a token, the dashboard runs with clearly labelled illustrative demo fixtures. The API token is only read by the Next.js server route and is never exposed to browser code.
+## Data availability
 
-## Data integration
+Club crests use the provider's original `team.logo` URLs. If the API omits a logo, a neutral unavailable indicator is shown. Match lineups, injuries, xG, player event metrics, formation and tracking/pressing data are not inferred unless an API response supplies them. Tactical Analysis explicitly labels these gaps.
 
-The server route proxies:
-- `GET /v4/competitions/`
-- `GET /v4/competitions/{code}/matches`
+## Forecasting
 
-The provider's competition coverage depends on the account plan. Indonesian and Asian competitions may not be available in football-data.org; verify coverage before treating it as a supported source.
+No match probability is shown until the app has enough verified data to support one. Team statistics are shown with their sample size. The current version does not manufacture a probability from missing team/opponent statistics. It is a transparent data viewer, not a calibrated betting model.
 
-## Forecast limitations
+## Security
 
-The baseline model estimates expected goals from historical goals scored and conceded, applies a small home advantage, then converts those estimates into win/draw/loss probabilities with a Poisson distribution.
-
-This is **not** a trained professional forecasting model. The provider does not supply all required inputs for injuries, fitness, detailed lineups, xG, or tactical systems. Those fields are explicitly treated as unknown. The current interface does not claim to analyze them.
-
-## Environment variables
-
-| Variable | Required | Description |
-|---|---|---|
-| `FOOTBALL_DATA_API_KEY` | No | API token from football-data.org |
-
-## Roadmap
-
-1. Add additional providers for Indonesian and Asian competition coverage.
-2. Persist fixtures, results, and team form in PostgreSQL.
-3. Add Elo ratings, backtesting, and probability calibration.
-4. Add verified injury, lineup, and player-availability sources.
-5. Add structured tactical analysis with source attribution.
-6. Add post-match model evaluation.
-
-## License
-
-Private project unless the repository owner chooses a license.
+`API_FOOTBALL_KEY` is read only by the Next.js server route. Never commit local env files or place credentials in client-side variables. Rotate any previously exposed provider credential.
